@@ -6,7 +6,7 @@ A tap-to-play music toy for a one-year-old: a painted underwater scene where eve
 - Whoever wakes first decides the song.
 - Hold a creature to scratch or play a fill. Hold the octopus or the crab, then let go, for a drop.
 
-Live at [underwater-dj.app](https://underwater-dj.app).
+Live at [underwater-dj.app](https://underwater-dj.app). Every push to `main` goes live there through Vercel.
 
 ## Running it
 
