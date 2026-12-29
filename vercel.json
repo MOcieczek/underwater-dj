@@ -1,0 +1,6 @@
+{
+  "rewrites": [
+    { "source": "/voice/vibrato.wav", "destination": "https://cdn.jsdelivr.net/gh/interactiveaudiolab/vocalset_demo@aeed66719e5f17ad64d4388ef353b43025894f13/samples/f2_scales_vibrato_a%281%29.wav" },
+    { "source": "/voice/belt.wav", "destination": "https://cdn.jsdelivr.net/gh/interactiveaudiolab/vocalset_demo@aeed66719e5f17ad64d4388ef353b43025894f13/samples/f2_scales_belt_a.wav" }
+  ]
+}
