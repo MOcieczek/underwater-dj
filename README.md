@@ -4,7 +4,7 @@ A tap-to-play music toy for a one-year-old: a painted underwater scene where eve
 
 - Tap a creature to wake it. It dances and plays its part; tap again and it goes back to sleep.
 - Whoever wakes first decides the song.
-- Hold a creature to scratch or play a fill. Hold the octopus or the crab, then let go, for a drop.
+- Hold a creature to scratch or play a fill. Hold the octopus or the crab, then let go, for a drop. Drops are rare: two at most per song, at least a minute apart.
 
 Live at [underwater-dj.app](https://underwater-dj.app). Every push to `main` goes live there through Vercel.
 

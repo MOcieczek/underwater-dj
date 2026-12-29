@@ -27,25 +27,27 @@ function start(a){
 }
 function stop(a){const o=a.src;a.src=null;if(!o)return;const t=ac.currentTime; // the tune yawns and sinks
   o.s.playbackRate.setValueAtTime(1,t);o.s.playbackRate.linearRampToValueAtTime(.4,t+.3);o.v.gain.cancelScheduledValues(t);o.v.gain.setValueAtTime(GAIN[a.id],t);o.v.gain.linearRampToValueAtTime(0,t+.32);o.s.stop(t+.34)}
-/* ---------- the DJ: a groove from three awake, and a drop at four, seven, ten and all thirteen ---------- */
-let floor=null,big=null,rush=null,due=0,dropAt=0,dropEnd=0,shook=1;
+/* ---------- the DJ: a groove from three awake, and a drop when the sixth wakes or all thirteen are up ---------- */
+let floor=null,big=null,rush=null,due=0,dropAt=0,dropEnd=0,shook=1,drops=0,lastDrop=-1e9;
+// a drop is a treat: two at most in one song, a minute or more apart (even across songs), and only once the groove is going
+const spare=()=>drops<2&&performance.now()-lastDrop>6e4,treat=()=>spare()&&ids.filter(i=>A[i].src).length>=3;
 const layer=(name,t,from,to)=>{const b=snd[song+':'+name];if(!b)return null;const s=ac.createBufferSource(),v=ac.createGain();s.buffer=b;s.loop=true;s.loopEnd=S_().LOOP;v.gain.setValueAtTime(0,t);v.gain.linearRampToValueAtTime(GAIN[name],t+.006);s.connect(v).connect(to);s.start(t,from);return{s,v}};
 const fade=(l,t,d=.05)=>{if(l){l.v.gain.cancelScheduledValues(t);l.v.gain.setTargetAtTime(0,t,d/3);l.s.stop(t+d*3)}};
 const open=t=>{for(const[p,x]of[[bus.frequency,10],[cut.gain,1]]){p.cancelScheduledValues(t);p.setValueAtTime(x,t)}};
 function mood(){if(ac?.state!=='running')return;const n=ids.filter(i=>A[i].src).length,t=ac.currentTime+.005;
-  if(!n){fade(floor,t,.2);fade(big,t,.2);fade(rush,t,.1);floor=big=rush=null;due=dropAt=dropEnd=0;open(t);return}
+  if(!n){fade(floor,t,.2);fade(big,t,.2);fade(rush,t,.1);floor=big=rush=null;due=dropAt=dropEnd=drops=0;open(t);return}
   if(n>=3&&!floor)floor=layer('floor',t,(t-t0)%S_().LOOP,bus);if(n<3&&floor){fade(floor,t,.3);floor=null}
   if(floor)floor.v.gain.setTargetAtTime(GAIN.floor*(A.octopus.src?.55:1),t+.02,.1);
-  if(due&&t>dropEnd&&snd[song+':build']&&snd[song+':drop'])rise()}
+  if(!spare())due=0;if(due&&t>dropEnd&&snd[song+':build']&&snd[song+':drop'])rise()}
 // the filter closes in, the snares race, half a beat of nothing, and then everything at once
 function rise(){due=0;const t=ac.currentTime+.02,{B}=S_(),at=t0+Math.ceil((Math.ceil((t-t0)/B)+3)/4)*4*B;fade(rush,t);rush=layer('build',t,8*B-(at-t),out);
   open(t);bus.frequency.exponentialRampToValueAtTime(900,at-B/2);cut.gain.setValueAtTime(1,at-B/2);cut.gain.linearRampToValueAtTime(0,at-B/2+.01);hit(at)}
-function hit(at){const{B,LOOP}=S_(),end=at+16*B;bus.frequency.setValueAtTime(10,at-.002);cut.gain.setValueAtTime(0,at-.003);cut.gain.linearRampToValueAtTime(.5,at+.004);cut.gain.setValueAtTime(.5,end-.02);cut.gain.linearRampToValueAtTime(1,end);
+function hit(at){drops++;lastDrop=performance.now();const{B,LOOP}=S_(),end=at+16*B;bus.frequency.setValueAtTime(10,at-.002);cut.gain.setValueAtTime(0,at-.003);cut.gain.linearRampToValueAtTime(.5,at+.004);cut.gain.setValueAtTime(.5,end-.02);cut.gain.linearRampToValueAtTime(1,end);
   if(big)fade(big,at-.01,.02);big=layer('drop',at,((at-t0)%LOOP+LOOP)%LOOP,out);if(big){big.v.gain.setValueAtTime(GAIN.drop,end-.03);big.v.gain.linearRampToValueAtTime(0,end);big.s.stop(end+.05)}if(rush){rush.v.gain.setValueAtTime(1.3,at+.007);rush.v.gain.setValueAtTime(1.3,at+5*B);rush.v.gain.linearRampToValueAtTime(0,at+7*B);rush.s.stop(at+7.2*B)}dropAt=at;dropEnd=end;shook=0}
 // holding the drummer or the bass player builds it up by hand; letting go drops it on the next beat
-function slam(){const t=ac.currentTime+.03,{B}=S_(),at=t0+Math.ceil((t-t0)/B)*B;if(!snd[song+':drop']||!snd[song+':build'])return open(t);fade(rush,t);rush=layer('build',at,8*B,out);due=0;open(t);cut.gain.linearRampToValueAtTime(0,at-.004);hit(at)}
+function slam(){const t=ac.currentTime+.03,{B}=S_(),at=t0+Math.ceil((t-t0)/B)*B;if(!treat()||!snd[song+':drop']||!snd[song+':build']){if(t>dropEnd)open(t);return}fade(rush,t);rush=layer('build',at,8*B,out);due=0;open(t);cut.gain.linearRampToValueAtTime(0,at-.004);hit(at)}
 function toggle(a){const n=performance.now();if(n-a.last<350)return;a.last=a.hop=n;audio();if(!a.on&&!ids.some(i=>A[i].on))song=a.id;a.on=a.on?0:1;a.b.setAttribute('aria-pressed',!!a.on);
-  if(a.on){if([4,7,10,13].includes(ids.filter(i=>A[i].on).length))due=1;start(a);if(!a.src)unlock();mood();rehearse();if(!calm)for(let i=0;i<6;i++)puff(a.x+(Math.random()-.5)*260*u,a.y+(Math.random()-.5)*160*u)}else{stop(a);mood();if(a.id==='jelly'){delete snd[song+':jelly'];rehearse()}}} // never the same tune twice: once it dozes off, it thinks up the next one
+  if(a.on){if([6,13].includes(ids.filter(i=>A[i].on).length))due=1;start(a);if(!a.src)unlock();mood();rehearse();if(!calm)for(let i=0;i<6;i++)puff(a.x+(Math.random()-.5)*260*u,a.y+(Math.random()-.5)*160*u)}else{stop(a);mood();if(a.id==='jelly'){delete snd[song+':jelly'];rehearse()}}} // never the same tune twice: once it dozes off, it thinks up the next one
 async function unlock(){if(!ac)return;if(ac.state!=='running')await ac.resume().catch(()=>{});
   if(iOS&&(!hush||hush.paused)){hush??=Object.assign(new Audio(toWav(SR)),{loop:true,playsInline:true});hush.play().catch(()=>{})} // keeps sound on when the iPad is set to silent
   for(const id of ids)start(A[id]);mood();rehearse()}
@@ -61,7 +63,7 @@ function grip(a){
   a.src.v.gain.cancelScheduledValues(t);a.src.v.gain.setTargetAtTime(0,t,.008);
   if(!fill&&deck){const n=new AudioWorkletNode(ac,'scratch',{numberOfInputs:0,outputChannelCount:[1]});n.port.postMessage({seg:loudest(mine(a)),rate:SR,beat:B,t0});n.connect(v);a.grip={v,move:d=>n.port.postMessage({move:d}),end:()=>n.port.postMessage({off:1})};return}
   const s=ac.createBufferSource();s.loop=true;s.connect(v);
-  if(fill){s.buffer=fill;s.loopEnd=LOOP;s.start(t,(t-t0)%LOOP);if(DJ.includes(a.id)){open(t);bus.frequency.exponentialRampToValueAtTime(700,t+8*B)}}
+  if(fill){s.buffer=fill;s.loopEnd=LOOP;s.start(t,(t-t0)%LOOP);if(DJ.includes(a.id)&&treat()){open(t);bus.frequency.exponentialRampToValueAtTime(700,t+8*B)}}
   else{const d=loudest(mine(a)),n=2*B*SR|0,b=ac.createBuffer(1,n,SR),o=b.getChannelData(0);for(let i=0;i<n;i++){const x=i/n*8%1,p=(x<.5?x*2:2-x*2)*.28*SR;o[i]=d[p|0]}s.buffer=b;s.start(t,(t-t0)%(2*B))} // no turntable here: a plain back and forth
   a.grip={v,t,fill:!!fill,move(){},end:()=>s.stop(ac.currentTime+.1)};
 }
@@ -141,5 +143,5 @@ const ready=(async()=>{
   fit();addEventListener('resize',fit);scene.before(life);ready_=true;touched=performance.now();requestAnimationFrame(frame);life.classList.add('on');
   rehearse();
 })();
-window.__sea={ready,A,get song(){return song},get idle(){return !busy},get ac(){return ac},get out(){return out},get dj(){return{due,dropAt,dropEnd,floor:!!floor}}};
+window.__sea={ready,A,get song(){return song},get idle(){return !busy},get ac(){return ac},get out(){return out},get dj(){return{due,dropAt,dropEnd,floor:!!floor,drops}}};
 }
